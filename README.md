@@ -106,7 +106,7 @@ bool(false)
 
 ## Documentation
 
-The developer documentation describes the takeover, the class map, interceptors, safe removal, and the errors and their messages with complete examples: [SuperKernel Autoloader](https://github.com/super-kernel/.github/blob/main/docs/components/autoloader.md).
+The developer documentation describes the takeover, the class map, interceptors, safe removal, and the errors and their messages with complete examples: [SuperKernel Autoloader](https://github.com/super-kernel/.github/blob/main/docs/en/components/autoloader.md).
 
 ## License
 

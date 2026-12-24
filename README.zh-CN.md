@@ -106,7 +106,7 @@ bool(false)
 
 ## 文档
 
-开发者文档用完整示例介绍接管、类映射、拦截器、安全移除，以及各种错误及其消息：[SuperKernel Autoloader](https://github.com/super-kernel/.github/blob/main/docs/components/autoloader.zh-CN.md)。
+开发者文档用完整示例介绍接管、类映射、拦截器、安全移除，以及各种错误及其消息：[SuperKernel Autoloader](https://github.com/super-kernel/.github/blob/main/docs/zh-CN/components/autoloader.md)。
 
 ## 许可证
 

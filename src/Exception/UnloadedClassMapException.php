@@ -8,9 +8,13 @@ use InvalidArgumentException;
 use RuntimeException;
 
 use function array_key_first;
+use function count;
 use function is_string;
 use function sprintf;
 
+/**
+ * Raised by AutoLoader::unregister() while a mapped symbol is not loaded yet; the loader stays registered.
+ */
 final class UnloadedClassMapException extends RuntimeException implements ClassLoaderExceptionInterface
 {
     /**
@@ -25,6 +29,8 @@ final class UnloadedClassMapException extends RuntimeException implements ClassL
 
     /**
      * @param non-empty-array<class-string, non-empty-string> $unloadedClassMap Pending mappings in insertion order
+     *
+     * @throws InvalidArgumentException When the pending mappings are empty
      */
     public function __construct(array $unloadedClassMap)
     {
@@ -37,7 +43,21 @@ final class UnloadedClassMapException extends RuntimeException implements ClassL
         $this->unloadedClassMap = $unloadedClassMap;
         $this->firstClassName = $firstClassName;
 
-        parent::__construct(sprintf('Class "%s" has not been loaded.', $firstClassName));
+        $others = count($unloadedClassMap) - 1;
+
+        parent::__construct(0 === $others
+            ? sprintf(
+                'Cannot unregister the class loader: mapped symbol "%s" is not loaded yet; '
+                . 'load it first or keep the loader registered.',
+                $firstClassName,
+            )
+            : sprintf(
+                'Cannot unregister the class loader: mapped symbol "%s" and %d other%s are not loaded yet; '
+                . 'load them first or keep the loader registered.',
+                $firstClassName,
+                $others,
+                1 === $others ? '' : 's',
+            ));
     }
 
     /**

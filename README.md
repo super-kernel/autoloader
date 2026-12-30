@@ -100,7 +100,7 @@ bool(false)
 - Resolving `AutoLoaderInterface` removes every registered autoloader, including Composer's, and registers the new loader alone. The removed loaders are never restored. If creating the loader fails, the previous autoloaders are restored and the exception propagates.
 - A class that is not in the class map, or whose mapped file is missing, is not loaded by anything.
 - The class map comes from the build metadata: run `skernel build` again after adding, removing, or moving a class, or start with `skernel run`, which builds first.
-- `unregister()` raises `SuperKernel\Autoloader\Exception\UnloadedClassMapException`, with a message such as `Class "Src\Billing\Invoice" has not been loaded.`, while any mapped class is not loaded yet, and changes nothing.
+- `unregister()` raises `SuperKernel\Autoloader\Exception\UnloadedClassMapException`, with a message such as `Cannot unregister the class loader: mapped symbol "Src\Billing\Invoice" is not loaded yet; load it first or keep the loader registered.`, while any mapped class is not loaded yet, and changes nothing.
 - `new AutoLoader($classMap)` raises `SuperKernel\Autoloader\Exception\InvalidClassMapException` for an empty class name or path, or one with a null byte.
 - Each resolution creates a new loader, which a container keeps. In a long-running runtime, resolve the loader separately in each worker process.
 

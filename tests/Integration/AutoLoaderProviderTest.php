@@ -17,6 +17,7 @@ use SuperKernel\Autoloader\Exception\UnloadedClassMapException;
 use SuperKernel\Autoloader\Provider\AutoLoaderProvider;
 use SuperKernel\Autoloader\Tests\Fixture\CancelledInterceptorClass;
 use SuperKernel\Autoloader\Tests\Fixture\ReplacementClass;
+use SuperKernel\Autoloader\Tests\Support\TestRunnerClasses;
 use SuperKernel\Contract\AutoLoaderInterface;
 use SuperKernel\Contract\PackageManagerInterface;
 use SuperKernel\Metadata\Manager\PackageManager;
@@ -40,6 +41,11 @@ use function var_export;
 #[PreserveGlobalState(false)]
 final class AutoLoaderProviderTest extends TestCase
 {
+    protected function setUp(): void
+    {
+        TestRunnerClasses::load();
+    }
+
     public function testProviderDeclaresTheLoaderInterfaceBinding(): void
     {
         $reflection = new ReflectionClass(AutoLoaderProvider::class);

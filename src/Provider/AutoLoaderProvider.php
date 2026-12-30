@@ -14,6 +14,11 @@ use function spl_autoload_functions;
 use function spl_autoload_register;
 use function spl_autoload_unregister;
 
+/**
+ * Builds the process-local AutoLoader from the package metadata and makes it the only SPL autoload callback.
+ *
+ * DI discovers it through #[FactoryProvider]; each invocation creates and registers a new loader.
+ */
 #[FactoryProvider(AutoLoaderInterface::class)]
 final readonly class AutoLoaderProvider
 {

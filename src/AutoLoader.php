@@ -10,10 +10,14 @@ use SuperKernel\Autoloader\Exception\UnloadedClassMapException;
 use SuperKernel\Contract\AutoLoaderInterface;
 
 use function array_any;
+use function array_diff;
 use function class_exists;
 use function count;
 use function enum_exists;
 use function get_debug_type;
+use function get_declared_classes;
+use function get_declared_interfaces;
+use function get_declared_traits;
 use function interface_exists;
 use function is_array;
 use function is_file;
@@ -54,6 +58,12 @@ final class AutoLoader implements AutoLoaderInterface
     private int $nextInterceptorId = 1;
 
     /**
+     * The number of declared classes, interfaces, traits, and enums when the classmap was last pruned; a different
+     * number means that a symbol was declared outside this loader, so getClassMap() checks every mapping again.
+     */
+    private int $declaredSymbols = -1;
+
+    /**
      * Initializes the classmap once without changing the SPL autoload stack.
      *
      * @param array<class-string, non-empty-string> $classMap
@@ -92,25 +102,33 @@ final class AutoLoader implements AutoLoaderInterface
 
     public function __invoke(string $class): void
     {
-        if (isset($this->loading[$class])) {
+        $file = $this->classMap[$class] ?? null;
+
+        if (null === $file || isset($this->loading[$class])) {
+            return;
+        }
+
+        if (
+            class_exists($class, false)
+            || interface_exists($class, false)
+            || trait_exists($class, false)
+            || enum_exists($class, false)
+        ) {
+            unset($this->classMap[$class]);
+
             return;
         }
 
         $this->loading[$class] = true;
+        $prunedSymbols = $this->declaredSymbols;
+        // Enums are listed among the classes.
+        $declaredBefore = [
+            ...get_declared_classes(),
+            ...get_declared_interfaces(),
+            ...get_declared_traits(),
+        ];
 
         try {
-            $file = $this->classMap[$class] ?? null;
-
-            if (
-                null === $file
-                || class_exists($class, false)
-                || interface_exists($class, false)
-                || trait_exists($class, false)
-                || enum_exists($class, false)
-            ) {
-                return;
-            }
-
             foreach ($this->interceptors as $interceptor) {
                 $intercepted = $interceptor($class, $file);
 
@@ -131,21 +149,46 @@ final class AutoLoader implements AutoLoaderInterface
         } finally {
             unset($this->loading[$class]);
 
-            foreach ($this->classMap as $mappedClass => $_file) {
-                if (
-                    class_exists($mappedClass, false)
-                    || interface_exists($mappedClass, false)
-                    || trait_exists($mappedClass, false)
-                    || enum_exists($mappedClass, false)
-                ) {
-                    unset($this->classMap[$mappedClass]);
-                }
+            $declaredAfter = [
+                ...get_declared_classes(),
+                ...get_declared_interfaces(),
+                ...get_declared_traits(),
+            ];
+
+            // Only the symbols that this load declared, including nested loads and extra declarations of the file or
+            // an interceptor, can leave the classmap; the requested key also covers a declaration in another case.
+            foreach (array_diff($declaredAfter, $declaredBefore) as $declaredSymbol) {
+                unset($this->classMap[$declaredSymbol]);
+            }
+
+            if (
+                class_exists($class, false)
+                || interface_exists($class, false)
+                || trait_exists($class, false)
+                || enum_exists($class, false)
+            ) {
+                unset($this->classMap[$class]);
+            }
+
+            // When nothing was declared outside this loader before the load, the classmap is exact again.
+            if (count($declaredBefore) === $prunedSymbols) {
+                $this->declaredSymbols = count($declaredAfter);
             }
         }
     }
 
     public function getClassMap(): array
     {
+        $declaredSymbols = count(get_declared_classes())
+            + count(get_declared_interfaces())
+            + count(get_declared_traits());
+
+        if ($declaredSymbols === $this->declaredSymbols) {
+            return $this->classMap;
+        }
+
+        $this->declaredSymbols = $declaredSymbols;
+
         foreach ($this->classMap as $mappedClass => $_file) {
             if (
                 class_exists($mappedClass, false)
@@ -195,7 +238,7 @@ final class AutoLoader implements AutoLoaderInterface
     }
 
     /**
-     * @throws UnloadedClassMapException        When mappings still refer to undeclared symbols
+     * @throws UnloadedClassMapException        When a mapped symbol is not loaded yet
      * @throws ClassLoaderRegistrationException When this loader cannot be removed from SPL
      */
     public function unregister(): void

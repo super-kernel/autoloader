@@ -100,7 +100,7 @@ bool(false)
 - 解析 `AutoLoaderInterface` 会移除所有已注册的自动加载器（包括 Composer 的），并只注册新的加载器。被移除的加载器永远不会被恢复。如果创建加载器失败，之前的自动加载器会被恢复，异常向外传播。
 - 不在类映射中的类，或者其映射文件缺失的类，不会被任何加载器加载。
 - 类映射来自构建元数据：添加、删除或移动类之后，请重新运行 `skernel build`，或者用会先构建的 `skernel run` 启动。
-- 只要还有已映射的类尚未加载，`unregister()` 就会抛出 `SuperKernel\Autoloader\Exception\UnloadedClassMapException`（消息例如 `Class "Src\Billing\Invoice" has not been loaded.`），并且不做任何更改。
+- 只要还有已映射的类尚未加载，`unregister()` 就会抛出 `SuperKernel\Autoloader\Exception\UnloadedClassMapException`（消息例如 `Cannot unregister the class loader: mapped symbol "Src\Billing\Invoice" is not loaded yet; load it first or keep the loader registered.`），并且不做任何更改。
 - 对于为空或包含空字节的类名或路径，`new AutoLoader($classMap)` 抛出 `SuperKernel\Autoloader\Exception\InvalidClassMapException`。
 - 每次解析都会创建一个新的加载器，由容器保留。在长时间运行的运行时中，请在每个工作进程中分别解析加载器。
 

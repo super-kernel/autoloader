@@ -7,8 +7,6 @@ namespace SuperKernel\Autoloader\Tests\Integration;
 use PHPUnit\Framework\Attributes\PreserveGlobalState;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 use PHPUnit\Framework\TestCase;
-use PHPUnit\Framework\TestRunner\ChildProcessOutputCollector;
-use PHPUnit\TestRunner\TestResult\PassedTests;
 use SuperKernel;
 use SuperKernel\Autoloader\AutoLoader;
 use SuperKernel\Autoloader\Exception\ClassLoaderRegistrationException;
@@ -24,6 +22,7 @@ use SuperKernel\Autoloader\Tests\Fixture\LoadedFixtureInterface;
 use SuperKernel\Autoloader\Tests\Fixture\LoadedFixtureTrait;
 use SuperKernel\Autoloader\Tests\Fixture\ReplacementClass;
 use SuperKernel\Autoloader\Tests\Fixture\SecondMappedClass;
+use SuperKernel\Autoloader\Tests\Support\TestRunnerClasses;
 use SuperKernel\Contract\AutoLoaderInterface;
 use SuperKernel\Contract\PackageManagerInterface;
 use SuperKernel\Contract\PackageMetadataInterface;
@@ -49,8 +48,7 @@ final class AutoLoaderTest extends TestCase
 {
     protected function setUp(): void
     {
-        class_exists(ChildProcessOutputCollector::class);
-        class_exists(PassedTests::class);
+        TestRunnerClasses::load();
         class_exists(ClassLoaderRegistrationException::class);
         class_exists(InvalidClassMapException::class);
         class_exists(UnloadedClassMapException::class);
@@ -377,6 +375,68 @@ final class AutoLoaderTest extends TestCase
     }
 
     /** @throws Throwable When class-loader bootstrap unexpectedly fails */
+    public function testLoadingAFileRemovesEveryMappedSymbolItDeclares(): void
+    {
+        $file = tempnam(sys_get_temp_dir(), 'super-kernel-autoloader-');
+
+        if (false === $file) {
+            $this->fail('Unable to create the file that declares two mapped symbols.');
+        }
+
+        try {
+            $written = file_put_contents($file, <<<'PHP'
+                <?php
+
+                declare(strict_types=1);
+
+                namespace Acme\Shared;
+
+                final class FirstClass
+                {
+                }
+
+                interface SecondInterface
+                {
+                }
+                PHP);
+            $this->assertNotFalse($written);
+            $loader = $this->register([
+                'Acme\\Shared\\FirstClass'      => $file,
+                'Acme\\Shared\\SecondInterface' => $file,
+                'Acme\\Pending\\OtherClass'     => '/missing/other.php',
+            ]);
+
+            // Read once so that the next read relies on what the load removed.
+            $this->assertCount(3, $loader->getClassMap());
+            $this->assertTrue(class_exists('Acme\\Shared\\FirstClass'));
+            $this->assertSame([
+                'Acme\\Pending\\OtherClass' => '/missing/other.php',
+            ], $loader->getClassMap());
+        } finally {
+            if (is_file($file)) {
+                unlink($file);
+            }
+        }
+    }
+
+    /** @throws Throwable When class-loader bootstrap unexpectedly fails */
+    public function testGetClassMapDropsAMappingDeclaredOutsideTheLoader(): void
+    {
+        $loader = $this->register([
+            SuperKernel\Autoloader\Tests\Fixture\DelegatedClass::class => $this->fixture('DelegatedClass.php'),
+            'Acme\\Pending\\OtherClass'                                => '/missing/other.php',
+        ]);
+
+        $this->assertCount(2, $loader->getClassMap());
+
+        require $this->fixture('DelegatedClass.php');
+
+        $this->assertSame([
+            'Acme\\Pending\\OtherClass' => '/missing/other.php',
+        ], $loader->getClassMap());
+    }
+
+    /** @throws Throwable When class-loader bootstrap unexpectedly fails */
     public function testUnsafeRemovalExposesEveryPendingMappingAndTheFirstClass(): void
     {
         $classMap = [
@@ -391,7 +451,11 @@ final class AutoLoaderTest extends TestCase
         } catch (UnloadedClassMapException $exception) {
             $this->assertSame($classMap, $exception->classMap());
             $this->assertSame('Acme\\Pending\\FirstClass', $exception->firstClassName());
-            $this->assertStringContainsString('Acme\\Pending\\FirstClass', $exception->getMessage());
+            $this->assertSame(
+                'Cannot unregister the class loader: mapped symbol "Acme\\Pending\\FirstClass" and 1 other are not '
+                . 'loaded yet; load them first or keep the loader registered.',
+                $exception->getMessage(),
+            );
         }
 
         $this->assertSame([

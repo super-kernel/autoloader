@@ -75,7 +75,7 @@ Build the project and run the script:
 
 ```bash
 skernel build
-php bin/loader.php
+skernel php bin/loader.php
 ```
 
 It prints:

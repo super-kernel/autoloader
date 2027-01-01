@@ -75,7 +75,7 @@ var_dump(isset($loader->getClassMap()[Invoice::class]));
 
 ```bash
 skernel build
-php bin/loader.php
+skernel php bin/loader.php
 ```
 
 它会打印：
